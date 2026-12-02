@@ -9,16 +9,16 @@
       (function () {
         var nav =
           performance.getEntriesByType &&
-          performance.getEntriesByType('navigation')[0];
-        var isReload = nav && nav.type === 'reload';
+          performance.getEntriesByType("navigation")[0];
+        var isReload = nav && nav.type === "reload";
         var sameOriginRef =
           document.referrer && document.referrer.indexOf(location.origin) === 0;
         if (
           !isReload &&
           sameOriginRef &&
-          sessionStorage.getItem('ayanfe_gift_opened') === '1'
+          sessionStorage.getItem("ayanfe_gift_opened") === "1"
         ) {
-          document.documentElement.classList.add('skip-gift');
+          document.documentElement.classList.add("skip-gift");
         }
       })();
     </script>
@@ -199,6 +199,8 @@
             <p class="number-label">Who owns my whole heart</p>
           </article>
         </div>
+
+        <p class="days-since-note" id="daysSinceNote" aria-live="polite"></p>
       </section>
 
       <!-- TIMELINE TEASER (3 PHOTOS) -->

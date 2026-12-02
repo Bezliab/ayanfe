@@ -623,6 +623,23 @@ textarea {
   margin: 0;
 }
 
+.days-since-note {
+  text-align: center;
+  margin: 22px 0 0;
+  font-family: var(--font-display);
+  font-style: italic;
+  font-size: 1.22rem;
+  font-weight: 600;
+  color: var(--gold-dark);
+  letter-spacing: 0.01em;
+}
+
+.days-since-heart {
+  color: var(--pink-rose);
+  font-style: normal;
+  margin-left: 4px;
+}
+
 /* Timeline Teaser */
 .teaser-grid {
   display: grid;

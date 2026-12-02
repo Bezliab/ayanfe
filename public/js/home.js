@@ -33,6 +33,22 @@ document.addEventListener('DOMContentLoaded', async () => {
     }
   }
 
+  // 0b. Live "days since you became mine" counter
+  function updateDaysSince() {
+    const noteEl = document.getElementById('daysSinceNote');
+    if (!noteEl) return;
+    const [ay, am, ad] = ANNIVERSARY_DATE.split('-').map(Number);
+    const now = new Date();
+    const startUtc = Date.UTC(ay, am - 1, ad);
+    const todayUtc = Date.UTC(now.getFullYear(), now.getMonth(), now.getDate());
+    const diffDays = Math.max(0, Math.floor((todayUtc - startUtc) / 86400000));
+    const unit = diffDays === 1 ? 'day' : 'days';
+    noteEl.innerHTML = `${diffDays.toLocaleString()} ${unit} since you became mine <span class="days-since-heart" aria-hidden="true">♥</span>`;
+  }
+
+  updateDaysSince();
+  setInterval(updateDaysSince, 60 * 1000);
+
   // 1. Load Hero Portrait
   try {
     const cfgRes = await fetch('/api/config');
