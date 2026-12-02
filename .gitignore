@@ -1,0 +1,7 @@
+node_modules/
+.env
+data/.secret
+.DS_Store
+*.log
+README.md
+

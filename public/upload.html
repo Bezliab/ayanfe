@@ -1,0 +1,441 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Upload — ÀYÀNFẸ́</title>
+    <link rel="stylesheet" href="/css/style.css" />
+  </head>
+  <body data-page="upload">
+    <div class="hearts-layer" id="heartsLayer" aria-hidden="true"></div>
+
+    <header class="site-header">
+      <div class="container header-inner">
+        <a href="/" class="brand">
+          <span class="brand-mark">♥</span>
+          <span class="brand-title">ÀYÀNFẸ́</span>
+        </a>
+        <nav class="nav-links" aria-label="Primary">
+          <a href="/" class="nav-link">Home</a>
+          <a href="/timeline" class="nav-link">Timeline</a>
+          <a href="/letter" class="nav-link">Love Letter</a>
+          <a href="/wins" class="nav-link">Her Wins</a>
+          <a href="/upload" class="nav-link active">Upload</a>
+        </nav>
+        <a href="/upload" class="auth-pill" id="authStatusPill">Sign In</a>
+      </div>
+    </header>
+
+    <main class="container" style="max-width: 820px">
+      <section class="page-hero">
+        <h1 class="section-heading" style="margin-top: 10px">
+          Add To Our Story
+        </h1>
+        <p class="section-subtitle">
+          Upload memories, celebrate her wins, add a new yearly birthday letter
+          JSON, or update Esther’s smiling portrait.
+        </p>
+      </section>
+
+      <!-- LOGIN PANEL -->
+      <section class="card-panel" id="loginPanel">
+        <h2 class="section-heading" style="font-size: 1.7rem">
+          Sign In To Upload
+        </h2>
+        <p class="section-subtitle" style="margin-bottom: 18px">
+          Only the two of us can add or edit memories. Choose who you are and
+          enter your passcode.
+        </p>
+        <form id="loginForm" class="form-grid form-grid-2">
+          <div class="field">
+            <label for="loginUsername">Who is signing in?</label>
+            <select id="loginUsername" name="username" class="select">
+              <option value="isaac">Your Sweet Man</option>
+              <option value="esther">Esther (Àyànfẹ́ mí)</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="loginPasscode">Passcode</label>
+            <input
+              type="password"
+              id="loginPasscode"
+              name="passcode"
+              class="input"
+              placeholder="Enter your passcode"
+              required
+            />
+          </div>
+          <div>
+            <button type="submit" class="btn btn-primary">
+              Unlock Uploads ♥
+            </button>
+          </div>
+        </form>
+      </section>
+
+      <!-- AUTHENTICATED WORKSPACE -->
+      <section id="uploadWorkspace" class="hidden">
+        <div
+          class="card-panel"
+          style="
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+            padding: 16px 22px;
+          "
+        >
+          <div>
+            <strong>Signed in as <span id="signedInName"></span></strong>
+            <div class="field-hint">
+              Everything you upload saves permanently and auto-sorts by date.
+            </div>
+          </div>
+          <button type="button" class="btn btn-ghost btn-sm" id="logoutBtn">
+            Log Out
+          </button>
+        </div>
+
+        <div class="upload-tabs" role="tablist">
+          <button type="button" class="tab-btn active" data-tab="memory">
+            Upload Photo / Video
+          </button>
+          <button type="button" class="tab-btn" data-tab="win">
+            Add Her Win
+          </button>
+          <button type="button" class="tab-btn" data-tab="letter">
+            Upload New Year Letter
+          </button>
+          <button type="button" class="tab-btn" data-tab="hero">
+            Hero Portrait
+          </button>
+        </div>
+
+        <!-- TAB 1: UPLOAD MEMORY -->
+        <div class="card-panel tab-panel" id="tab-memory">
+          <h2 class="section-heading" style="font-size: 1.7rem">
+            Add A Memory
+          </h2>
+          <p class="section-subtitle" style="margin-bottom: 18px">
+            It will automatically appear in the right chronological month &amp;
+            section based on Date Taken.
+          </p>
+
+          <form id="memoryForm" class="form-grid">
+            <div class="field">
+              <label for="memoryFile">Photo or Video *</label>
+              <div class="dropzone" id="memoryDropzone">
+                <p style="margin: 0 0 6px; font-weight: 600">
+                  Tap or drag a photo / video here
+                </p>
+                <span class="field-hint"
+                  >Supports JPG, PNG, WebP, MP4, MOV (up to 100 MB)</span
+                >
+                <input
+                  type="file"
+                  id="memoryFile"
+                  name="media"
+                  accept="image/*,video/*"
+                  class="hidden"
+                  required
+                />
+              </div>
+              <div class="preview-box" id="memoryPreview"></div>
+            </div>
+
+            <div class="form-grid form-grid-2">
+              <div class="field">
+                <label for="memoryDate">Date Taken *</label>
+                <input
+                  type="date"
+                  id="memoryDate"
+                  name="dateTaken"
+                  class="input"
+                  required
+                />
+                <span class="field-hint" id="typeAutoHint"
+                  >Before 6th April 2026 = Her Memory • From 6th April 2026 =
+                  Our Memory</span
+                >
+              </div>
+
+              <div class="field">
+                <label for="memoryType">Memory Type</label>
+                <select id="memoryType" name="type" class="select">
+                  <option value="her">
+                    Her Memory (Before 6th April 2026)
+                  </option>
+                  <option value="our">
+                    Our Memory (From 6th April 2026 Onwards)
+                  </option>
+                </select>
+                <span class="field-hint"
+                  >Auto-detected from date, or change manually.</span
+                >
+              </div>
+            </div>
+
+            <div class="field">
+              <label for="memoryCaption">Caption / Note</label>
+              <textarea
+                id="memoryCaption"
+                name="caption"
+                class="textarea"
+                placeholder="Write what you remember about this moment..."
+              ></textarea>
+            </div>
+
+            <div class="field">
+              <label for="memoryLocation">Location (Optional)</label>
+              <input
+                type="text"
+                id="memoryLocation"
+                name="location"
+                class="input"
+                placeholder="e.g., Lagos, Coffee shop, Campus..."
+              />
+            </div>
+
+            <div>
+              <button
+                type="submit"
+                class="btn btn-primary"
+                id="memorySubmitBtn"
+              >
+                Save To Timeline ♥
+              </button>
+            </div>
+          </form>
+        </div>
+
+        <!-- TAB 2: ADD HER WIN -->
+        <div class="card-panel tab-panel hidden" id="tab-win">
+          <h2 class="section-heading" style="font-size: 1.7rem">
+            Add To Her Wins
+          </h2>
+          <p class="section-subtitle" style="margin-bottom: 18px">
+            Record every achievement, big or small, so she can always look back
+            at how far she’s come.
+          </p>
+
+          <form id="uploadWinForm" class="form-grid">
+            <div class="form-grid form-grid-2">
+              <div class="field">
+                <label for="upWinDate">Date *</label>
+                <input
+                  type="date"
+                  id="upWinDate"
+                  name="date"
+                  class="input"
+                  required
+                />
+              </div>
+              <div class="field">
+                <label for="upWinTitle">Title *</label>
+                <input
+                  type="text"
+                  id="upWinTitle"
+                  name="title"
+                  class="input"
+                  placeholder="Achievement title"
+                  required
+                />
+              </div>
+            </div>
+
+            <div class="field">
+              <label for="upWinDesc">Description *</label>
+              <textarea
+                id="upWinDesc"
+                name="description"
+                class="textarea"
+                placeholder="Why this win is special..."
+                required
+              ></textarea>
+            </div>
+
+            <div class="field">
+              <label for="upWinImg">Photo (Optional)</label>
+              <input
+                type="file"
+                id="upWinImg"
+                name="image"
+                class="input"
+                accept="image/*"
+              />
+            </div>
+
+            <div>
+              <button type="submit" class="btn btn-primary">Save Win ♥</button>
+            </div>
+          </form>
+        </div>
+
+        <!-- TAB 3: UPLOAD NEW YEAR LETTER -->
+        <div class="card-panel tab-panel hidden" id="tab-letter">
+          <h2 class="section-heading" style="font-size: 1.7rem">
+            Upload New Year Letter
+          </h2>
+          <p class="section-subtitle" style="margin-bottom: 18px">
+            Upload a <code>.json</code> birthday letter file (e.g.
+            <code>2027.json</code>) or paste the JSON directly. It will appear
+            automatically on the Love Letter page!
+          </p>
+
+          <form id="letterUploadForm" class="form-grid">
+            <div class="field">
+              <label for="letterJsonFile">Upload JSON File</label>
+              <input
+                type="file"
+                id="letterJsonFile"
+                name="letterFile"
+                accept=".json,application/json"
+                class="input"
+              />
+              <span class="field-hint"
+                >If a file is selected, it will be uploaded directly. Otherwise,
+                the JSON box below is used.</span
+              >
+            </div>
+
+            <div class="field">
+              <label for="letterJsonText">Or Paste / Edit Letter JSON</label>
+              <textarea
+                id="letterJsonText"
+                class="textarea"
+                style="
+                  min-height: 230px;
+                  font-family: monospace;
+                  font-size: 0.85rem;
+                "
+              >
+{
+  "year": 2027,
+  "title": "My Dearest Esther, My Àyànfẹ́ Mí",
+  "date": "Happy Birthday, my love.",
+  "paragraphs": [
+    "Paragraph 1 text...",
+    "Paragraph 2 text..."
+  ],
+  "closing": "Forever yours,",
+  "signature": "Your Sweet Man"
+}</textarea
+              >
+            </div>
+
+            <div style="display: flex; gap: 10px; flex-wrap: wrap">
+              <button type="submit" class="btn btn-primary">
+                Save Birthday Letter ♥
+              </button>
+              <a href="/letter" class="btn btn-gold">View Love Letters →</a>
+            </div>
+          </form>
+        </div>
+
+        <!-- TAB 4: HERO PORTRAIT -->
+        <div class="card-panel tab-panel hidden" id="tab-hero">
+          <h2 class="section-heading" style="font-size: 1.7rem">
+            Update Esther’s Hero Portrait
+          </h2>
+          <p class="section-subtitle" style="margin-bottom: 18px">
+            Upload your favorite picture of Esther smiling for the Home Page
+            frame.
+          </p>
+
+          <form id="heroUploadForm" class="form-grid">
+            <div class="field">
+              <label for="heroPhotoInput">Select Smiling Photo *</label>
+              <input
+                type="file"
+                id="heroPhotoInput"
+                name="photo"
+                accept="image/*"
+                class="input"
+                required
+              />
+            </div>
+            <div>
+              <button type="submit" class="btn btn-primary">
+                Update Hero Photo ♥
+              </button>
+            </div>
+          </form>
+        </div>
+      </section>
+    </main>
+
+    <footer class="site-footer">
+      Made with love, for Esther. From your sweet boy.
+    </footer>
+
+    <!-- Mobile Bottom Navigation -->
+    <nav class="mobile-nav" aria-label="Mobile Navigation">
+      <a href="/" class="mobile-nav-item">
+        <svg
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+        >
+          <path
+            d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1v-9.5Z"
+          />
+        </svg>
+        <span>Home</span>
+      </a>
+      <a href="/timeline" class="mobile-nav-item">
+        <svg
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+        >
+          <rect x="3" y="4" width="18" height="16" rx="2" />
+          <circle cx="8.5" cy="9.5" r="1.5" />
+          <path d="m21 15-5-5L5 20" />
+        </svg>
+        <span>Timeline</span>
+      </a>
+      <a href="/letter" class="mobile-nav-item">
+        <svg
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+        >
+          <rect x="3" y="5" width="18" height="14" rx="2" />
+          <path d="m3 7 9 6 9-6" />
+        </svg>
+        <span>Letter</span>
+      </a>
+      <a href="/wins" class="mobile-nav-item">
+        <svg
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+        >
+          <path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0V4Z" />
+          <path d="M7 6H4v2a3 3 0 0 0 3 3M17 6h3v2a3 3 0 0 1-3 3" />
+        </svg>
+        <span>Wins</span>
+      </a>
+      <a href="/upload" class="mobile-nav-item active">
+        <svg
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+        >
+          <circle cx="12" cy="12" r="9" />
+          <path d="M12 8v8M8 12h8" />
+        </svg>
+        <span>Upload</span>
+      </a>
+    </nav>
+
+    <script src="/js/common.js"></script>
+    <script src="/js/upload.js"></script>
+  </body>
+</html>

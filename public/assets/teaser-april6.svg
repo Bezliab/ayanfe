@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 450" width="600" height="450">
+  <defs>
+    <linearGradient id="g2" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#fdebf0"/>
+      <stop offset="100%" stop-color="#f5e3ca"/>
+    </linearGradient>
+  </defs>
+  <rect width="600" height="450" fill="url(#g2)"/>
+  <rect x="20" y="20" width="560" height="410" rx="18" fill="none" stroke="#c69749" stroke-width="1.5" opacity="0.65"/>
+  <circle cx="300" cy="185" r="48" fill="#fffaf5" stroke="#c69749" stroke-width="1.5"/>
+  <path d="M300 206 C278 190 270 176 280 165 C288 156 300 164 300 174 C300 164 312 156 320 165 C330 176 322 190 300 206 Z" fill="#d97a96"/>
+  <text x="300" y="275" text-anchor="middle" font-family="Georgia, serif" font-size="24" fill="#3a242b">6th April 2026</text>
+  <text x="300" y="308" text-anchor="middle" font-family="sans-serif" font-size="14" fill="#7a5b64">The day you became my girl</text>
+</svg>
