@@ -97,6 +97,21 @@
           </button>
         </div>
 
+        <div class="upload-stats-bar" id="uploadStatsBar" aria-live="polite">
+          <div class="upload-stat-pill">
+            <span class="upload-stat-label">Her Memories</span>
+            <strong id="upHerCount">0</strong>
+          </div>
+          <div class="upload-stat-pill">
+            <span class="upload-stat-label">Our Memories</span>
+            <strong id="upOurCount">0</strong>
+          </div>
+          <div class="upload-stat-pill is-total">
+            <span class="upload-stat-label">Total Memories Saved</span>
+            <strong id="upTotalCount">0</strong>
+          </div>
+        </div>
+
         <div class="upload-tabs" role="tablist">
           <button type="button" class="tab-btn active" data-tab="memory">
             Upload Photo / Video
@@ -124,21 +139,21 @@
 
           <form id="memoryForm" class="form-grid">
             <div class="field">
-              <label for="memoryFile">Photo or Video *</label>
+              <label for="memoryFile">Photos or Videos *</label>
               <div class="dropzone" id="memoryDropzone">
                 <p style="margin: 0 0 6px; font-weight: 600">
-                  Tap or drag a photo / video here
+                  Tap or drag photos &amp; videos here
                 </p>
                 <span class="field-hint"
-                  >Supports JPG, PNG, WebP, MP4, MOV (up to 100 MB)</span
+                  >Supports JPG, PNG, WebP, HEIC, MP4, MOV, WebM, MKV (up to 250 MB each • select one or multiple)</span
                 >
                 <input
                   type="file"
                   id="memoryFile"
                   name="media"
-                  accept="image/*,video/*"
+                  accept="image/*,video/*,.heic,.heif,.mkv,.mov,.mp4,.m4v,.webm,.avi,.3gp"
+                  multiple
                   class="hidden"
-                  required
                 />
               </div>
               <div class="preview-box" id="memoryPreview"></div>
@@ -256,13 +271,13 @@
             </div>
 
             <div class="field">
-              <label for="upWinImg">Photo (Optional)</label>
+              <label for="upWinImg">Photo or Video (Optional)</label>
               <input
                 type="file"
                 id="upWinImg"
                 name="image"
                 class="input"
-                accept="image/*"
+                accept="image/*,video/*,.heic,.heif,.mkv,.mov,.mp4,.m4v,.webm,.avi,.3gp"
               />
             </div>
 

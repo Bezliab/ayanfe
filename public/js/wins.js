@@ -27,14 +27,20 @@ document.addEventListener("DOMContentLoaded", async () => {
     winsContainer.innerHTML = `
       <div class="wins-grid">
         ${wins
-          .map(
-            (w) => `
+          .map((w) => {
+            const isVideo =
+              w.mediaType === "video" ||
+              /\.(mp4|mov|m4v|webm|mkv|avi|3gp|ogv)$/i.test(w.imageUrl || "");
+            const mediaHtml = w.imageUrl
+              ? `<div class="win-photo">${
+                  isVideo
+                    ? `<video src="${escapeHtml(w.imageUrl)}" controls playsinline preload="metadata"></video>`
+                    : `<img src="${escapeHtml(w.imageUrl)}" alt="${escapeHtml(w.title)}" loading="lazy" />`
+                }</div>`
+              : "";
+            return `
             <article class="win-card">
-              ${
-                w.imageUrl
-                  ? `<div class="win-photo"><img src="${escapeHtml(w.imageUrl)}" alt="${escapeHtml(w.title)}" loading="lazy" /></div>`
-                  : ""
-              }
+              ${mediaHtml}
               <div class="win-content">
                 <div style="display: flex; align-items: center; justify-content: space-between; gap: 8px;">
                   <span class="win-date">✦ ${escapeHtml(formatDate(w.date))}</span>
@@ -48,8 +54,8 @@ document.addEventListener("DOMContentLoaded", async () => {
                 <p class="win-desc">${escapeHtml(w.description)}</p>
               </div>
             </article>
-          `,
-          )
+          `;
+          })
           .join("")}
       </div>
     `;

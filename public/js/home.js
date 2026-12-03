@@ -50,31 +50,37 @@ document.addEventListener('DOMContentLoaded', async () => {
   setInterval(updateDaysSince, 60 * 1000);
 
   // 1. Load Hero Portrait
-  try {
-    const cfgRes = await fetch('/api/config');
-    if (cfgRes.ok) {
-      const cfg = await cfgRes.json();
-      const heroImg = document.getElementById('heroImage');
-      if (heroImg && cfg.heroPhoto) {
-        heroImg.src = cfg.heroPhoto;
+  async function refreshHeroPhoto() {
+    try {
+      const cfgRes = await fetch('/api/config', { cache: 'no-store' });
+      if (cfgRes.ok) {
+        const cfg = await cfgRes.json();
+        const heroImg = document.getElementById('heroImage');
+        if (heroImg && cfg.heroPhoto) {
+          heroImg.src = cfg.heroPhoto;
+        }
       }
+    } catch (err) {
+      console.error('Config load error:', err);
     }
-  } catch (err) {
-    console.error('Config load error:', err);
   }
 
-  // 2. Load Memories for counts & 3-photo teaser
-  try {
-    const memRes = await fetch('/api/memories');
-    if (memRes.ok) {
-      const { memories = [] } = await memRes.json();
+  // 2. Load Memories for live counts & 3-photo/video teaser
+  async function refreshHomeMemories() {
+    try {
+      const memRes = await fetch('/api/memories', { cache: 'no-store' });
+      if (!memRes.ok) return;
+
+      const { memories = [], counts } = await memRes.json();
       const herMemories = memories.filter((m) => m.type === 'her');
       const ourMemories = memories.filter((m) => m.type === 'our');
+      const herCount = counts ? counts.her : herMemories.length;
+      const ourCount = counts ? counts.our : ourMemories.length;
 
       const herPill = document.getElementById('herCountPill');
       const ourPill = document.getElementById('ourCountPill');
-      if (herPill) herPill.textContent = `${herMemories.length} ${herMemories.length === 1 ? 'memory' : 'memories'}`;
-      if (ourPill) ourPill.textContent = `${ourMemories.length} ${ourMemories.length === 1 ? 'memory' : 'memories'}`;
+      if (herPill) herPill.textContent = `${herCount} ${herCount === 1 ? 'memory' : 'memories'}`;
+      if (ourPill) ourPill.textContent = `${ourCount} ${ourCount === 1 ? 'memory' : 'memories'}`;
 
       const herPick = herMemories.find((m) => m.mediaType === 'image') || herMemories[0] || null;
       const aprilPick =
@@ -128,22 +134,55 @@ document.addEventListener('DOMContentLoaded', async () => {
           })
           .join('');
       }
+    } catch (err) {
+      console.error('Memories teaser load error:', err);
     }
-  } catch (err) {
-    console.error('Memories teaser load error:', err);
   }
 
   // 3. Load Wins teaser subtitle
-  try {
-    const winsRes = await fetch('/api/wins');
-    if (winsRes.ok) {
-      const { wins = [] } = await winsRes.json();
-      const sub = document.getElementById('winsTeaserSubtitle');
-      if (sub && wins.length > 0) {
-        sub.textContent = `She is not just beautiful, she is doing amazing things. (${wins.length} ${wins.length === 1 ? 'win' : 'wins'} celebrated — latest: “${wins[0].title}”)`;
+  async function refreshHomeWins() {
+    try {
+      const winsRes = await fetch('/api/wins', { cache: 'no-store' });
+      if (winsRes.ok) {
+        const { wins = [] } = await winsRes.json();
+        const sub = document.getElementById('winsTeaserSubtitle');
+        if (sub && wins.length > 0) {
+          sub.textContent = `She is not just beautiful, she is doing amazing things. (${wins.length} ${wins.length === 1 ? 'win' : 'wins'} celebrated — latest: “${wins[0].title}”)`;
+        }
       }
+    } catch (err) {
+      console.error('Wins teaser load error:', err);
     }
-  } catch (err) {
-    console.error('Wins teaser load error:', err);
+  }
+
+  await Promise.all([refreshHeroPhoto(), refreshHomeMemories(), refreshHomeWins()]);
+
+  // Auto-refresh counts whenever navigating back, switching tabs, or uploading in another tab
+  window.addEventListener('pageshow', () => {
+    refreshHomeMemories();
+    refreshHomeWins();
+    refreshHeroPhoto();
+  });
+
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden) {
+      refreshHomeMemories();
+      refreshHomeWins();
+    }
+  });
+
+  window.addEventListener('storage', (e) => {
+    if (e.key === 'ayanfe_memories_updated') {
+      refreshHomeMemories();
+    }
+  });
+
+  if (typeof BroadcastChannel !== 'undefined') {
+    const channel = new BroadcastChannel('ayanfe_updates');
+    channel.addEventListener('message', (e) => {
+      if (e.data && e.data.type === 'memories-updated') {
+        refreshHomeMemories();
+      }
+    });
   }
 });

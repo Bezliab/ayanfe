@@ -105,8 +105,12 @@ function resolveUsername(input) {
   const normalized = String(input || "")
     .trim()
     .toLowerCase();
-  if (["man", "your sweet man", "admin"].includes(normalized)) {
-    return "Isaac";
+  if (
+    ["isaac", "boy", "man", "your boy", "your sweet man", "admin"].includes(
+      normalized,
+    )
+  ) {
+    return "isaac";
   }
   if (
     [
@@ -118,7 +122,7 @@ function resolveUsername(input) {
       "powersthatbe",
     ].includes(normalized)
   ) {
-    return "Esther";
+    return "esther";
   }
   return null;
 }
@@ -192,6 +196,46 @@ app.use(express.json({ limit: "2mb" }));
 app.use(express.urlencoded({ extended: true }));
 
 // Multer storage builders
+const IMAGE_EXTENSIONS = new Set([
+  ".jpg",
+  ".jpeg",
+  ".png",
+  ".webp",
+  ".gif",
+  ".avif",
+  ".heic",
+  ".heif",
+]);
+
+const VIDEO_EXTENSIONS = new Set([
+  ".mp4",
+  ".mov",
+  ".m4v",
+  ".webm",
+  ".mkv",
+  ".avi",
+  ".3gp",
+  ".ogv",
+]);
+
+function isVideoFile(file) {
+  const mime = String(file?.mimetype || "").toLowerCase();
+  const ext = path.extname(file?.originalname || "").toLowerCase();
+  return mime.startsWith("video/") || VIDEO_EXTENSIONS.has(ext);
+}
+
+function isImageFile(file) {
+  const mime = String(file?.mimetype || "").toLowerCase();
+  const ext = path.extname(file?.originalname || "").toLowerCase();
+  return mime.startsWith("image/") || IMAGE_EXTENSIONS.has(ext);
+}
+
+function isAllowedMedia(file, allowedPrefixes) {
+  if (allowedPrefixes.includes("image/") && isImageFile(file)) return true;
+  if (allowedPrefixes.includes("video/") && isVideoFile(file)) return true;
+  return false;
+}
+
 function createUpload(destDir, allowedPrefixes) {
   const storage = multer.diskStorage({
     destination: (_req, _file, cb) => cb(null, destDir),
@@ -208,13 +252,10 @@ function createUpload(destDir, allowedPrefixes) {
 
   return multer({
     storage,
-    limits: { fileSize: 100 * 1024 * 1024 }, // 100MB for videos/photos
+    limits: { fileSize: 250 * 1024 * 1024 }, // 250MB for videos/photos
     fileFilter: (_req, file, cb) => {
-      const ok = allowedPrefixes.some((prefix) =>
-        file.mimetype.startsWith(prefix),
-      );
-      if (!ok) {
-        return cb(new Error("Unsupported file type."));
+      if (!isAllowedMedia(file, allowedPrefixes)) {
+        return cb(new Error("Unsupported file type. Please upload an image or video."));
       }
       cb(null, true);
     },
@@ -222,7 +263,7 @@ function createUpload(destDir, allowedPrefixes) {
 }
 
 const memoryUpload = createUpload(MEMORIES_UPLOAD_DIR, ["image/", "video/"]);
-const winUpload = createUpload(WINS_UPLOAD_DIR, ["image/"]);
+const winUpload = createUpload(WINS_UPLOAD_DIR, ["image/", "video/"]);
 const heroUpload = createUpload(HERO_UPLOAD_DIR, ["image/"]);
 const letterFileUpload = multer({
   storage: multer.memoryStorage(),
@@ -338,9 +379,15 @@ function sortMemoriesChronological(list) {
   });
 }
 
+function getMemoryCounts(memories) {
+  const her = memories.filter((m) => m.type === "her").length;
+  const our = memories.filter((m) => m.type === "our").length;
+  return { her, our, total: memories.length };
+}
+
 app.get("/api/memories", (_req, res) => {
-  const memories = readJson(MEMORIES_FILE, []);
-  res.json({ memories: sortMemoriesChronological(memories) });
+  const memories = sortMemoriesChronological(readJson(MEMORIES_FILE, []));
+  res.json({ memories, counts: getMemoryCounts(memories) });
 });
 
 app.post(
@@ -364,9 +411,7 @@ app.post(
 
       const detectedType = dateTaken < ANNIVERSARY_DATE ? "her" : "our";
       const finalType = type === "her" || type === "our" ? type : detectedType;
-      const mediaType = req.file.mimetype.startsWith("video/")
-        ? "video"
-        : "image";
+      const mediaType = isVideoFile(req.file) ? "video" : "image";
 
       const newMemory = {
         id: crypto.randomUUID(),
@@ -385,7 +430,7 @@ app.post(
       const sorted = sortMemoriesChronological(memories);
       writeJson(MEMORIES_FILE, sorted);
 
-      res.status(201).json({ memory: newMemory });
+      res.status(201).json({ memory: newMemory, counts: getMemoryCounts(sorted) });
     } catch (err) {
       res.status(500).json({ error: err.message || "Failed to save memory." });
     }
@@ -408,7 +453,7 @@ app.delete("/api/memories/:id", requireAuth, (req, res) => {
     }
   }
 
-  res.json({ ok: true });
+  res.json({ ok: true, counts: getMemoryCounts(memories) });
 });
 
 // ---------------- HER WINS ROUTES ----------------
@@ -446,6 +491,7 @@ app.post("/api/wins", requireAuth, winUpload.single("image"), (req, res) => {
     title: String(title).trim(),
     description: String(description).trim(),
     imageUrl: req.file ? `/uploads/wins/${req.file.filename}` : null,
+    mediaType: req.file ? (isVideoFile(req.file) ? "video" : "image") : null,
     uploadedBy: req.user.displayName,
     createdAt: new Date().toISOString(),
   };

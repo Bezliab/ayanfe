@@ -1396,7 +1396,8 @@ textarea {
   overflow: hidden;
 }
 
-.win-photo img {
+.win-photo img,
+.win-photo video {
   width: 100%;
   height: 100%;
   object-fit: cover;
@@ -1549,22 +1550,100 @@ textarea {
 .preview-box {
   margin-top: 12px;
   border-radius: 12px;
-  overflow: hidden;
-  max-height: 260px;
   display: none;
-  justify-content: center;
-  background: var(--cream-soft);
+  flex-direction: column;
+  gap: 10px;
 }
 
 .preview-box.visible {
   display: flex;
 }
 
-.preview-box img,
-.preview-box video {
-  max-height: 260px;
-  width: auto;
-  object-fit: contain;
+.preview-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));
+  gap: 10px;
+}
+
+.preview-item {
+  position: relative;
+  border-radius: 10px;
+  overflow: hidden;
+  background: var(--cream-soft);
+  border: 1px solid var(--border-gold);
+  aspect-ratio: 1 / 1;
+}
+
+.preview-item img,
+.preview-item video {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.preview-badge {
+  position: absolute;
+  left: 6px;
+  bottom: 6px;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: rgba(56, 34, 41, 0.78);
+  color: #fff;
+  font-size: 0.7rem;
+  font-weight: 600;
+}
+
+.preview-remove {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  border: none;
+  background: rgba(56, 34, 41, 0.8);
+  color: #fff;
+  cursor: pointer;
+  display: grid;
+  place-items: center;
+  font-size: 0.85rem;
+  line-height: 1;
+}
+
+.upload-stats-bar {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 10px;
+  margin-bottom: 20px;
+}
+
+.upload-stat-pill {
+  background: rgba(255, 255, 255, 0.9);
+  border: 1px solid var(--border-gold);
+  border-radius: var(--radius-sm);
+  padding: 10px 14px;
+  text-align: center;
+  box-shadow: var(--shadow-card);
+}
+
+.upload-stat-pill.is-total {
+  background: linear-gradient(180deg, #fffdf9 0%, #fdf1f4 100%);
+  border-color: var(--pink-rose);
+}
+
+.upload-stat-label {
+  display: block;
+  font-size: 0.74rem;
+  color: var(--ink-muted);
+  font-weight: 600;
+}
+
+.upload-stat-pill strong {
+  font-family: var(--font-display);
+  font-size: 1.45rem;
+  color: var(--pink-deep);
+  line-height: 1.2;
 }
 
 /* Empty States & Toast */
