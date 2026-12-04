@@ -1,5 +1,5 @@
 document.addEventListener('DOMContentLoaded', async () => {
-  const { ANNIVERSARY_DATE, escapeHtml } = window.Ayanfe;
+  const { ANNIVERSARY_DATE, BIRTHDAY, ANNIVERSARY, escapeHtml } = window.Ayanfe;
 
   // 0. Gift Welcome Overlay
   const giftOverlay = document.getElementById('giftOverlay');
@@ -32,6 +32,86 @@ document.addEventListener('DOMContentLoaded', async () => {
       });
     }
   }
+
+  // 0a. Hero eyebrow: birthday count (every 9 December) + anniversary (every 6 April)
+  const ORDINAL_WORDS = [
+    '', 'First', 'Second', 'Third', 'Fourth', 'Fifth', 'Sixth', 'Seventh', 'Eighth',
+    'Ninth', 'Tenth', 'Eleventh', 'Twelfth', 'Thirteenth', 'Fourteenth', 'Fifteenth',
+    'Sixteenth', 'Seventeenth', 'Eighteenth', 'Nineteenth', 'Twentieth',
+  ];
+
+  function ordinal(n) {
+    if (ORDINAL_WORDS[n]) return ORDINAL_WORDS[n];
+    const mod100 = n % 100;
+    const suffix =
+      mod100 >= 11 && mod100 <= 13 ? 'th' : { 1: 'st', 2: 'nd', 3: 'rd' }[n % 10] || 'th';
+    return `${n}${suffix}`;
+  }
+
+  // "Today" in the visitor's own timezone. For previewing, open the page with
+  // ?previewDate=YYYY-MM-DD (e.g. /?previewDate=2027-04-06).
+  function getToday() {
+    const param = new URLSearchParams(window.location.search).get('previewDate');
+    const m = param && /^(\d{4})-(\d{2})-(\d{2})$/.exec(param);
+    if (m) return new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
+    const now = new Date();
+    return new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  }
+
+  // Returns the anniversary number (1, 2, 3...) if today is an anniversary day, else 0.
+  function getAnniversaryNumber(today) {
+    const year = today.getFullYear();
+    if (year < ANNIVERSARY.firstCelebrationYear) return 0;
+    const annivDay = new Date(year, ANNIVERSARY.month - 1, ANNIVERSARY.day);
+    const daysIn = Math.round((today - annivDay) / 86400000);
+    if (daysIn < 0 || daysIn >= ANNIVERSARY.showForDays) return 0;
+    return year - 2026;
+  }
+
+  function getBirthdayNumber(today) {
+    const year = today.getFullYear();
+    const passedThisYear = today >= new Date(year, BIRTHDAY.month - 1, BIRTHDAY.day);
+    const birthdayYear = passedThisYear ? year : year - 1;
+    return Math.max(1, birthdayYear - BIRTHDAY.firstYear + 1);
+  }
+
+  function getEyebrowText(today) {
+    const annivNumber = getAnniversaryNumber(today);
+    if (annivNumber) return `✦ Happy ${ordinal(annivNumber)} Anniversary, My Love ✦`;
+    return `✦ ${ordinal(getBirthdayNumber(today))} Birthday As My Girl ✦`;
+  }
+
+  // On an anniversary day the heading and the messages switch to anniversary wording.
+  const ANNIVERSARY_COPY = {
+    title: 'Happy Anniversary, Esther',
+    documentTitle: 'ÀYÀNFẸ́ — Happy Anniversary, Esther',
+    giftLabel: 'Anniversary Gift for Esther',
+    strip:
+      '“Today we celebrate us. Another year of choosing each other, and I would choose you all over again.”',
+    finalNote:
+      '“Esther, this site is not finished, and it will never be finished. Because every day with you is another memory I want to keep. Happy Anniversary, my love. I will always be your number 1 fan.”',
+    finalSign: 'Happy Anniversary, Àyànfẹ́ mí ♥',
+  };
+
+  function applySeasonalCopy(today) {
+    const eyebrow = document.getElementById('heroEyebrow');
+    if (eyebrow) eyebrow.textContent = getEyebrowText(today);
+
+    if (!getAnniversaryNumber(today)) return; // birthday wording is already in the HTML
+    const setText = (id, text) => {
+      const el = document.getElementById(id);
+      if (el) el.textContent = text;
+    };
+    setText('heroTitle', ANNIVERSARY_COPY.title);
+    setText('messageStripText', ANNIVERSARY_COPY.strip);
+    setText('finalNoteText', ANNIVERSARY_COPY.finalNote);
+    setText('finalNoteSign', ANNIVERSARY_COPY.finalSign);
+    document.title = ANNIVERSARY_COPY.documentTitle;
+    const gift = document.getElementById('giftOverlay');
+    if (gift) gift.setAttribute('aria-label', ANNIVERSARY_COPY.giftLabel);
+  }
+
+  applySeasonalCopy(getToday());
 
   // 0b. Live "days since you became mine" counter
   function updateDaysSince() {
@@ -122,7 +202,7 @@ document.addEventListener('DOMContentLoaded', async () => {
             const mediaHtml =
               slot.pick && slot.pick.mediaType === 'video'
                 ? `<video src="${escapeHtml(slot.pick.mediaUrl)}" muted playsinline preload="metadata"></video>`
-                : `<img src="${escapeHtml(slot.pick ? slot.pick.mediaUrl : slot.fallbackImg)}" alt="${escapeHtml(slot.tag)}" loading="lazy" />`;
+                : `<img src="${escapeHtml(slot.pick ? slot.pick.thumbUrl || slot.pick.mediaUrl : slot.fallbackImg)}" alt="${escapeHtml(slot.tag)}" loading="lazy" />`;
 
             return `
               <a href="/timeline" class="polaroid-card">

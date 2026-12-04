@@ -1,7 +1,8 @@
 node_modules/
 .env
-data/.secret
 .DS_Store
 *.log
-README.md
 
+# Runtime data created by the site itself (keep these on a persistent disk, not in git)
+data/
+uploads/

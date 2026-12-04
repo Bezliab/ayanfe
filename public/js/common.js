@@ -119,6 +119,8 @@
 
   window.Ayanfe = {
     ANNIVERSARY_DATE: '2026-04-06',
+    BIRTHDAY: { month: 12, day: 9, firstYear: 2026 },
+    ANNIVERSARY: { month: 4, day: 6, firstCelebrationYear: 2027, showForDays: 1 },
     escapeHtml,
     formatDate,
     formatMonthYear,

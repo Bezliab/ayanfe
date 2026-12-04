@@ -82,7 +82,7 @@ document.addEventListener('DOMContentLoaded', async () => {
             const mediaHtml =
               item.mediaType === 'video'
                 ? `<video src="${escapeHtml(item.mediaUrl)}" muted playsinline preload="metadata"></video><span class="video-badge">▶ Video</span>`
-                : `<img src="${escapeHtml(item.mediaUrl)}" alt="${escapeHtml(item.caption || 'Memory photo')}" loading="lazy" />`;
+                : `<img src="${escapeHtml(item.thumbUrl || item.mediaUrl)}" alt="${escapeHtml(item.caption || 'Memory photo')}" loading="lazy" decoding="async" />`;
 
             return `
               <article class="memory-card" data-index="${idx}" tabindex="0" role="button" aria-label="Open memory from ${escapeHtml(formatDate(item.dateTaken))}">

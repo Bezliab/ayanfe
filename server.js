@@ -3,6 +3,7 @@ const multer = require("multer");
 const path = require("path");
 const fs = require("fs");
 const crypto = require("crypto");
+const sharp = require("sharp");
 
 function loadEnvFile(envPath) {
   if (!fs.existsSync(envPath)) return;
@@ -88,18 +89,77 @@ function getSessionSecret() {
 const SESSION_SECRET = getSessionSecret();
 
 // Simple two-user credential configuration (Isaac & Esther)
+// Passcodes come from environment variables (PASSCODE_ISAAC / PASSCODE_ESTHER).
+// The fallbacks below exist ONLY so `npm start` works on your own computer.
+// In production (NODE_ENV=production) the server refuses to start without them.
+const DEV_PASSCODES = { isaac: "MINE", esther: "ayanfe" };
+const missingPasscodes = [];
+if (!process.env.PASSCODE_ISAAC) missingPasscodes.push("PASSCODE_ISAAC");
+if (!process.env.PASSCODE_ESTHER) missingPasscodes.push("PASSCODE_ESTHER");
+
+if (missingPasscodes.length > 0) {
+  if (process.env.NODE_ENV === "production") {
+    console.error(
+      `Refusing to start: set ${missingPasscodes.join(" and ")} in the environment before hosting publicly.`,
+    );
+    process.exit(1);
+  }
+  console.warn(
+    `\n⚠️  ${missingPasscodes.join(" and ")} not set — using the local-development defaults.\n` +
+      "   Set your own passcodes (see .env.example) BEFORE hosting this site publicly.\n",
+  );
+}
+
 const USERS = {
   isaac: {
     username: "your sweet man",
     displayName: "Your Sweet Man",
-    passcode: process.env.PASSCODE_ISAAC || "MINE",
+    passcode: process.env.PASSCODE_ISAAC || DEV_PASSCODES.isaac,
   },
   esther: {
     username: "esther",
     displayName: "Esther",
-    passcode: process.env.PASSCODE_ESTHER || "ayanfe",
+    passcode: process.env.PASSCODE_ESTHER || DEV_PASSCODES.esther,
   },
 };
+
+function passcodeMatches(input, expected) {
+  const a = crypto.createHash("sha256").update(String(input ?? "")).digest();
+  const b = crypto.createHash("sha256").update(String(expected)).digest();
+  return crypto.timingSafeEqual(a, b);
+}
+
+// Simple in-memory brute-force protection for the login route
+const LOGIN_WINDOW_MS = 15 * 60 * 1000;
+const LOGIN_MAX_FAILURES = 8;
+const loginFailures = new Map(); // ip -> { count, resetAt }
+
+function loginLockedFor(ip) {
+  const entry = loginFailures.get(ip);
+  if (!entry) return 0;
+  if (Date.now() > entry.resetAt) {
+    loginFailures.delete(ip);
+    return 0;
+  }
+  return entry.count >= LOGIN_MAX_FAILURES ? entry.resetAt - Date.now() : 0;
+}
+
+function recordLoginFailure(ip) {
+  const now = Date.now();
+  const entry = loginFailures.get(ip);
+  if (!entry || now > entry.resetAt) {
+    loginFailures.set(ip, { count: 1, resetAt: now + LOGIN_WINDOW_MS });
+  } else {
+    entry.count += 1;
+  }
+}
+
+setInterval(() => {
+  const now = Date.now();
+  for (const [ip, entry] of loginFailures) {
+    if (now > entry.resetAt) loginFailures.delete(ip);
+  }
+}, 10 * 60 * 1000).unref();
 
 function resolveUsername(input) {
   const normalized = String(input || "")
@@ -192,6 +252,12 @@ function requireAuth(req, res, next) {
   next();
 }
 
+// Keep this private gift out of search engines
+app.use((_req, res, next) => {
+  res.setHeader("X-Robots-Tag", "noindex, nofollow, noarchive");
+  next();
+});
+
 app.use(express.json({ limit: "2mb" }));
 app.use(express.urlencoded({ extended: true }));
 
@@ -270,6 +336,84 @@ const letterFileUpload = multer({
   limits: { fileSize: 1024 * 1024 },
 });
 
+// ---------------- IMAGE OPTIMISATION ----------------
+// Phone photos are often 4-8 MB. Every uploaded image is auto-rotated, resized and
+// re-compressed so the site stays fast on mobile data. Videos are stored as-is.
+const IMAGE_MAX_DIMENSION = 1800; // longest side of the full-size image
+const HERO_MAX_DIMENSION = 1600;
+const THUMB_MAX_DIMENSION = 640; // used for timeline grid + home teaser
+
+async function optimiseImage(file, { maxDimension = IMAGE_MAX_DIMENSION, thumbnail = false } = {}) {
+  const srcPath = file.path;
+  const dir = path.dirname(srcPath);
+  const ext = path.extname(srcPath).toLowerCase();
+  const stem = path.basename(srcPath, path.extname(srcPath));
+
+  try {
+    // Animated GIFs are left untouched (resizing would flatten the animation)
+    if (ext === ".gif") return { filename: path.basename(srcPath), thumbFilename: null };
+
+    const meta = await sharp(srcPath).metadata();
+    const keepPng = ext === ".png" && meta.hasAlpha;
+    const outExt = keepPng ? ".png" : ".jpg";
+    const outName = `${stem}${outExt}`;
+    const outPath = path.join(dir, outName);
+
+    const base = () =>
+      sharp(srcPath).rotate().resize({
+        width: maxDimension,
+        height: maxDimension,
+        fit: "inside",
+        withoutEnlargement: true,
+      });
+
+    // Write to a temp name first so we never clobber the source when extensions match
+    const tmpPath = path.join(dir, `${stem}.optimised${outExt}`);
+    await (keepPng
+      ? base().png({ compressionLevel: 9 })
+      : base().jpeg({ quality: 82, mozjpeg: true })
+    ).toFile(tmpPath);
+
+    let thumbFilename = null;
+    if (thumbnail) {
+      thumbFilename = `${stem}-thumb.jpg`;
+      await sharp(srcPath)
+        .rotate()
+        .resize({
+          width: THUMB_MAX_DIMENSION,
+          height: THUMB_MAX_DIMENSION,
+          fit: "inside",
+          withoutEnlargement: true,
+        })
+        .flatten({ background: "#ffffff" })
+        .jpeg({ quality: 76, mozjpeg: true })
+        .toFile(path.join(dir, thumbFilename));
+    }
+
+    await fs.promises.unlink(srcPath);
+    await fs.promises.rename(tmpPath, outPath);
+    return { filename: outName, thumbFilename };
+  } catch (err) {
+    fs.promises.unlink(srcPath).catch(() => {});
+    const isHeic = [".heic", ".heif"].includes(ext);
+    const e = new Error(
+      isHeic
+        ? "HEIC/HEIF photos can't be processed here. Please export it as a JPG (iPhone: Settings → Camera → Formats → Most Compatible) and upload again."
+        : "That image could not be read. Please try a different file (JPG, PNG or WebP).",
+    );
+    e.status = 400;
+    throw e;
+  }
+}
+
+function removeUploadedFile(urlPath) {
+  if (!urlPath || !urlPath.startsWith("/uploads/")) return;
+  const filePath = path.join(ROOT_DIR, urlPath.replace(/^\/+/, ""));
+  if (filePath.startsWith(UPLOADS_DIR + path.sep) && fs.existsSync(filePath)) {
+    fs.unlink(filePath, () => {});
+  }
+}
+
 // Helper to resolve hero photo (supports config.json OR manual drop into uploads/hero/)
 function resolveHeroPhoto() {
   const config = readJson(CONFIG_FILE, {});
@@ -291,6 +435,11 @@ function resolveHeroPhoto() {
     }
   }
 
+  // Bundled, pre-optimised portrait (lives in public/ so it survives persistent-disk mounts)
+  if (fs.existsSync(path.join(PUBLIC_DIR, "assets", "hero-esther.jpg"))) {
+    return "/assets/hero-esther.jpg";
+  }
+
   return "/assets/hero-placeholder.svg";
 }
 
@@ -301,6 +450,13 @@ app.get("/api/auth/me", (req, res) => {
 });
 
 app.post("/api/auth/login", (req, res) => {
+  const lockedMs = loginLockedFor(req.ip);
+  if (lockedMs > 0) {
+    return res.status(429).json({
+      error: `Too many wrong attempts. Please try again in ${Math.ceil(lockedMs / 60000)} minute(s).`,
+    });
+  }
+
   const { username, passcode } = req.body || {};
   const key = resolveUsername(username);
   if (!key || !USERS[key]) {
@@ -308,12 +464,14 @@ app.post("/api/auth/login", (req, res) => {
       .status(401)
       .json({ error: "Unknown user. Choose Esther or Your Sweet Man." });
   }
-  if (String(passcode || "") !== USERS[key].passcode) {
+  if (!passcodeMatches(passcode, USERS[key].passcode)) {
+    recordLoginFailure(req.ip);
     return res
       .status(401)
       .json({ error: "Incorrect passcode. Please try again." });
   }
 
+  loginFailures.delete(req.ip);
   const token = signToken({
     username: key,
     exp: Date.now() + 30 * 24 * 60 * 60 * 1000, // 30 days
@@ -353,13 +511,16 @@ app.get("/api/config", (_req, res) => {
   });
 });
 
-app.post("/api/hero", requireAuth, heroUpload.single("photo"), (req, res) => {
+app.post("/api/hero", requireAuth, heroUpload.single("photo"), async (req, res) => {
   if (!req.file) {
     return res
       .status(400)
       .json({ error: "Please select an image file for Esther’s photo." });
   }
-  const heroPhoto = `/uploads/hero/${req.file.filename}`;
+  const { filename } = await optimiseImage(req.file, {
+    maxDimension: HERO_MAX_DIMENSION,
+  });
+  const heroPhoto = `/uploads/hero/${filename}`;
   const config = readJson(CONFIG_FILE, {});
   config.heroPhoto = heroPhoto;
   config.updatedAt = new Date().toISOString();
@@ -394,7 +555,7 @@ app.post(
   "/api/memories",
   requireAuth,
   memoryUpload.single("media"),
-  (req, res) => {
+  async (req, res) => {
     try {
       if (!req.file) {
         return res
@@ -413,9 +574,18 @@ app.post(
       const finalType = type === "her" || type === "our" ? type : detectedType;
       const mediaType = isVideoFile(req.file) ? "video" : "image";
 
+      let storedName = req.file.filename;
+      let thumbName = null;
+      if (mediaType === "image") {
+        const processed = await optimiseImage(req.file, { thumbnail: true });
+        storedName = processed.filename;
+        thumbName = processed.thumbFilename;
+      }
+
       const newMemory = {
         id: crypto.randomUUID(),
-        mediaUrl: `/uploads/memories/${req.file.filename}`,
+        mediaUrl: `/uploads/memories/${storedName}`,
+        thumbUrl: thumbName ? `/uploads/memories/${thumbName}` : null,
         mediaType,
         dateTaken,
         caption: String(caption).trim(),
@@ -432,7 +602,9 @@ app.post(
 
       res.status(201).json({ memory: newMemory, counts: getMemoryCounts(sorted) });
     } catch (err) {
-      res.status(500).json({ error: err.message || "Failed to save memory." });
+      res
+        .status(err.status || 500)
+        .json({ error: err.message || "Failed to save memory." });
     }
   },
 );
@@ -446,12 +618,8 @@ app.delete("/api/memories/:id", requireAuth, (req, res) => {
   const [removed] = memories.splice(idx, 1);
   writeJson(MEMORIES_FILE, memories);
 
-  if (removed.mediaUrl && removed.mediaUrl.startsWith("/uploads/")) {
-    const filePath = path.join(ROOT_DIR, removed.mediaUrl.replace(/^\/+/, ""));
-    if (filePath.startsWith(UPLOADS_DIR) && fs.existsSync(filePath)) {
-      fs.unlink(filePath, () => {});
-    }
-  }
+  removeUploadedFile(removed.mediaUrl);
+  removeUploadedFile(removed.thumbUrl);
 
   res.json({ ok: true, counts: getMemoryCounts(memories) });
 });
@@ -470,7 +638,7 @@ app.get("/api/wins", (_req, res) => {
   res.json({ wins: sortWins(wins) });
 });
 
-app.post("/api/wins", requireAuth, winUpload.single("image"), (req, res) => {
+app.post("/api/wins", requireAuth, winUpload.single("image"), async (req, res) => {
   const { date, title, description } = req.body || {};
   if (!date || !/^\d{4}-\d{2}-\d{2}$/.test(date)) {
     if (req.file) fs.unlink(req.file.path, () => {});
@@ -485,13 +653,19 @@ app.post("/api/wins", requireAuth, winUpload.single("image"), (req, res) => {
     return res.status(400).json({ error: "Please enter a description." });
   }
 
+  let winFilename = req.file ? req.file.filename : null;
+  const winIsVideo = req.file ? isVideoFile(req.file) : false;
+  if (req.file && !winIsVideo) {
+    winFilename = (await optimiseImage(req.file)).filename;
+  }
+
   const newWin = {
     id: crypto.randomUUID(),
     date,
     title: String(title).trim(),
     description: String(description).trim(),
-    imageUrl: req.file ? `/uploads/wins/${req.file.filename}` : null,
-    mediaType: req.file ? (isVideoFile(req.file) ? "video" : "image") : null,
+    imageUrl: winFilename ? `/uploads/wins/${winFilename}` : null,
+    mediaType: req.file ? (winIsVideo ? "video" : "image") : null,
     uploadedBy: req.user.displayName,
     createdAt: new Date().toISOString(),
   };
@@ -510,12 +684,7 @@ app.delete("/api/wins/:id", requireAuth, (req, res) => {
   const [removed] = wins.splice(idx, 1);
   writeJson(WINS_FILE, wins);
 
-  if (removed.imageUrl && removed.imageUrl.startsWith("/uploads/")) {
-    const filePath = path.join(ROOT_DIR, removed.imageUrl.replace(/^\/+/, ""));
-    if (filePath.startsWith(UPLOADS_DIR) && fs.existsSync(filePath)) {
-      fs.unlink(filePath, () => {});
-    }
-  }
+  removeUploadedFile(removed.imageUrl);
   res.json({ ok: true });
 });
 
@@ -628,26 +797,81 @@ app.post(
 );
 
 // ---------------- STATIC & PAGE ROUTES ----------------
-app.use("/uploads", express.static(UPLOADS_DIR));
-app.use(express.static(PUBLIC_DIR));
+const DAY = 24 * 60 * 60 * 1000;
 
-app.get("/timeline", (_req, res) =>
-  res.sendFile("timeline.html", { root: PUBLIC_DIR }),
+// Uploaded files have unique timestamped names, so they can be cached for a long time.
+// (The hero folder allows manual drops with reusable names, so it gets a shorter cache.)
+app.use(
+  "/uploads",
+  express.static(UPLOADS_DIR, {
+    maxAge: 30 * DAY,
+    setHeaders: (res, filePath) => {
+      if (filePath.startsWith(HERO_UPLOAD_DIR)) {
+        res.setHeader("Cache-Control", "public, max-age=86400");
+      } else {
+        res.setHeader("Cache-Control", "public, max-age=2592000, immutable");
+      }
+    },
+  }),
 );
-app.get("/letter", (_req, res) =>
-  res.sendFile("letter.html", { root: PUBLIC_DIR }),
-);
-app.get("/wins", (_req, res) =>
-  res.sendFile("wins.html", { root: PUBLIC_DIR }),
-);
-app.get("/upload", (_req, res) =>
-  res.sendFile("upload.html", { root: PUBLIC_DIR }),
+
+app.get("/robots.txt", (_req, res) => {
+  res.type("text/plain").send("User-agent: *\nDisallow: /\n");
+});
+
+// HTML pages are served through a tiny template step so that share-preview tags
+// (og:image etc.) get an absolute URL. Set SITE_URL, or it is read from the request.
+const PAGE_FILES = {
+  "/": "index.html",
+  "/index.html": "index.html",
+  "/timeline": "timeline.html",
+  "/timeline.html": "timeline.html",
+  "/letter": "letter.html",
+  "/letter.html": "letter.html",
+  "/wins": "wins.html",
+  "/wins.html": "wins.html",
+  "/upload": "upload.html",
+  "/upload.html": "upload.html",
+};
+
+app.get(Object.keys(PAGE_FILES), (req, res, next) => {
+  const file = path.join(PUBLIC_DIR, PAGE_FILES[req.path]);
+  fs.readFile(file, "utf8", (err, html) => {
+    if (err) return next(err);
+    const siteUrl = (
+      process.env.SITE_URL || `${req.protocol}://${req.get("host")}`
+    ).replace(/\/+$/, "");
+    res
+      .type("html")
+      .set("Cache-Control", "no-cache")
+      .send(html.replaceAll("%SITE_URL%", siteUrl));
+  });
+});
+
+// CSS / JS / icons: cached for an hour, then revalidated (so edits show up quickly)
+app.use(
+  express.static(PUBLIC_DIR, {
+    index: false,
+    maxAge: "1h",
+    setHeaders: (res, filePath) => {
+      if (/\.(png|jpe?g|svg|ico|webp)$/i.test(filePath)) {
+        res.setHeader("Cache-Control", "public, max-age=604800");
+      }
+    },
+  }),
 );
 
 // Global error handler (including Multer file size/type errors)
 app.use((err, _req, res, _next) => {
   console.error(err);
-  res.status(400).json({ error: err.message || "Something went wrong." });
+  const status =
+    err.status || (err instanceof multer.MulterError ? 400 : 500);
+  res.status(status).json({
+    error:
+      status === 500
+        ? "Something went wrong on the server. Please try again."
+        : err.message || "Something went wrong.",
+  });
 });
 
 app.listen(PORT, () => {
