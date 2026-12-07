@@ -103,14 +103,33 @@ The site tells search engines **not** to index it (`noindex` meta tags, `X-Robot
 
 ## 5. Easy Hosting Guide
 
-Because uploads and JSON records are saved to disk (`data/`, `letters/`, `uploads/`), host on a Node.js host with **persistent storage** (a persistent disk/volume):
+The site saves photos, videos, records and letters to disk, so host it on a Node.js host with **persistent storage** (a volume/disk that survives redeploys). Free plans without a disk will erase your uploads on every redeploy.
 
-- **Railway / Render (with Persistent Disk) / Fly.io (with Volume) / Any VPS (DigitalOcean, Hetzner, etc.):**
-  - Build command: `npm install`
-  - Start command: `npm start`
-  - Mount persistent storage for **`data/`**, **`letters/`** and **`uploads/`** (or run on a VPS with `pm2 start server.js --name ayanfe` behind Nginx/Caddy HTTPS).
-  - Set these environment variables in the host dashboard: `NODE_ENV=production`, `PASSCODE_ISAAC`, `PASSCODE_ESTHER`, `SESSION_SECRET` (and optionally `SITE_URL`).
-  - `data/` and `uploads/` are in `.gitignore` on purpose: they are your live content and must stay on the persistent disk, not in git. Without a persistent disk they are wiped on every redeploy.
-  - If you mount a disk over `letters/`, copy `letters/2026.json` onto it once.
-  - Behind Nginx, raise the upload limit (`client_max_body_size 250M;`).
-  - `sharp` (the image library) installs a prebuilt binary during `npm install`; no extra system packages are needed on common hosts.
+Works on Railway (Volume), Render (Persistent Disk), Fly.io (Volume) or any VPS (with `pm2` behind Nginx/Caddy for HTTPS).
+
+1. Put the project in a **private** GitHub repo (`.gitignore` already keeps `.env`, `data/` and `uploads/` out).
+2. Create a Node service from the repo: **Build** `npm install`, **Start** `npm start`, **Node 20 or newer**. Health check path: `/healthz`.
+3. Create **one** persistent volume and mount it at a path such as `/data`.
+4. Set these environment variables in the host dashboard:
+
+   | Variable          | Value                                                         |
+   | ----------------- | ------------------------------------------------------------- |
+   | `NODE_ENV`        | `production`                                                  |
+   | `STORAGE_DIR`     | the volume's mount path, e.g. `/data`                         |
+   | `PASSCODE_ISAAC`  | your passcode (12+ characters)                                |
+   | `PASSCODE_ESTHER` | Esther's passcode (12+ characters)                            |
+   | `SESSION_SECRET`  | long random string (see `.env.example` for how to make one)   |
+   | `SITE_URL`        | your final `https://...` address (for the share preview card) |
+
+5. Open the site over **HTTPS** and test: sign in on `/upload`, upload a photo and a video, restart the service, and confirm they are still there. Then delete the test items.
+6. Behind Nginx, raise the upload limit (`client_max_body_size 250M;`).
+
+### How storage works
+
+With `STORAGE_DIR=/data`, the site keeps `/data/data/` (records), `/data/uploads/` (photos and videos) and `/data/letters/` (love letters). On the very first start, the starter letter `letters/2026.json` from the code is copied into `/data/letters/` **only if it is not already there**.
+
+> **After the first deploy, letters live on the volume.** Editing `letters/2026.json` in the code and redeploying will NOT change the live letter. To change a letter, upload the JSON again for that year from the **Upload** page (it replaces that year's letter).
+
+Without `STORAGE_DIR`, everything is stored inside the project folder (fine on your own computer).
+
+`sharp` (the image library) installs a prebuilt binary during `npm install`; no extra system packages are needed on common hosts.

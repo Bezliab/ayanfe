@@ -34,9 +34,19 @@ app.set("trust proxy", 1);
 const PORT = process.env.PORT || 3000;
 
 const ROOT_DIR = __dirname;
-const DATA_DIR = path.join(ROOT_DIR, "data");
-const LETTERS_DIR = path.join(ROOT_DIR, "letters");
-const UPLOADS_DIR = path.join(ROOT_DIR, "uploads");
+
+// Where the site keeps everything that changes while it is running.
+// Default: next to the code (data/, letters/, uploads/).
+// On a host that gives you ONE persistent volume, set STORAGE_DIR to that volume's
+// mount path (e.g. /data) and all three folders are kept inside it.
+const STORAGE_DIR = process.env.STORAGE_DIR
+  ? path.resolve(ROOT_DIR, process.env.STORAGE_DIR)
+  : null;
+const STORE_ROOT = STORAGE_DIR || ROOT_DIR;
+const DATA_DIR = path.join(STORE_ROOT, "data");
+const LETTERS_DIR = path.join(STORE_ROOT, "letters");
+const UPLOADS_DIR = path.join(STORE_ROOT, "uploads");
+const BUNDLED_LETTERS_DIR = path.join(ROOT_DIR, "letters"); // starter letters shipped with the code
 const MEMORIES_UPLOAD_DIR = path.join(UPLOADS_DIR, "memories");
 const WINS_UPLOAD_DIR = path.join(UPLOADS_DIR, "wins");
 const HERO_UPLOAD_DIR = path.join(UPLOADS_DIR, "hero");
@@ -55,6 +65,24 @@ const ANNIVERSARY_DATE = "2026-04-06";
 ].forEach((dir) => {
   fs.mkdirSync(dir, { recursive: true });
 });
+
+// First run on a fresh storage volume: copy the bundled starter letter(s) across.
+// Existing files are never overwritten, so letters you upload later are safe.
+if (path.resolve(LETTERS_DIR) !== path.resolve(BUNDLED_LETTERS_DIR)) {
+  for (const file of fs.readdirSync(BUNDLED_LETTERS_DIR)) {
+    const target = path.join(LETTERS_DIR, file);
+    if (/^\d{4}\.json$/.test(file) && !fs.existsSync(target)) {
+      fs.copyFileSync(path.join(BUNDLED_LETTERS_DIR, file), target);
+    }
+  }
+}
+
+if (process.env.NODE_ENV === "production" && !STORAGE_DIR) {
+  console.warn(
+    "Note: STORAGE_DIR is not set, so photos, records and letters are stored inside the project folder.\n" +
+      "      Make sure that folder is on a persistent disk, or they will be lost on redeploy.",
+  );
+}
 
 const MEMORIES_FILE = path.join(DATA_DIR, "memories.json");
 const WINS_FILE = path.join(DATA_DIR, "wins.json");
@@ -406,10 +434,16 @@ async function optimiseImage(file, { maxDimension = IMAGE_MAX_DIMENSION, thumbna
   }
 }
 
+// Turns a public "/uploads/..." URL into a real file path inside UPLOADS_DIR (or null)
+function uploadUrlToPath(urlPath) {
+  if (!urlPath || !urlPath.startsWith("/uploads/")) return null;
+  const filePath = path.join(UPLOADS_DIR, urlPath.slice("/uploads/".length));
+  return filePath.startsWith(UPLOADS_DIR + path.sep) ? filePath : null;
+}
+
 function removeUploadedFile(urlPath) {
-  if (!urlPath || !urlPath.startsWith("/uploads/")) return;
-  const filePath = path.join(ROOT_DIR, urlPath.replace(/^\/+/, ""));
-  if (filePath.startsWith(UPLOADS_DIR + path.sep) && fs.existsSync(filePath)) {
+  const filePath = uploadUrlToPath(urlPath);
+  if (filePath && fs.existsSync(filePath)) {
     fs.unlink(filePath, () => {});
   }
 }
@@ -418,9 +452,8 @@ function removeUploadedFile(urlPath) {
 function resolveHeroPhoto() {
   const config = readJson(CONFIG_FILE, {});
   if (config.heroPhoto) {
-    const rel = config.heroPhoto.replace(/^\/+/, "");
-    const full = path.join(ROOT_DIR, rel);
-    if (fs.existsSync(full)) return config.heroPhoto;
+    const full = uploadUrlToPath(config.heroPhoto);
+    if (full && fs.existsSync(full)) return config.heroPhoto;
   }
 
   // Check uploads/hero/ for any image file dropped manually
@@ -814,6 +847,11 @@ app.use(
     },
   }),
 );
+
+// For host health checks
+app.get("/healthz", (_req, res) => {
+  res.type("text/plain").send("ok");
+});
 
 app.get("/robots.txt", (_req, res) => {
   res.type("text/plain").send("User-agent: *\nDisallow: /\n");
